@@ -1,5 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  Easing,
   Modal,
   Platform,
   Pressable,
@@ -34,6 +36,7 @@ interface HistoryDrawerProps {
   connectionPhase: string;
   account: AccountState | null;
   quota: AccountQuota | null;
+  motionEnabled?: boolean;
 }
 
 const SERIF_FONT = Platform.select({
@@ -60,8 +63,35 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
   connectionPhase,
   account,
   quota,
+  motionEnabled = true,
 }) => {
   const [query, setQuery] = useState('');
+  const slideX = useRef(new Animated.Value(-320)).current;
+  const scrimOpacity = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (!visible) return;
+    if (!motionEnabled) {
+      slideX.setValue(0);
+      scrimOpacity.setValue(1);
+      return;
+    }
+    slideX.setValue(-320);
+    scrimOpacity.setValue(0);
+    Animated.parallel([
+      Animated.timing(slideX, {
+        toValue: 0,
+        duration: 240,
+        easing: Easing.out(Easing.cubic),
+        useNativeDriver: true,
+      }),
+      Animated.timing(scrimOpacity, {
+        toValue: 1,
+        duration: 200,
+        useNativeDriver: true,
+      }),
+    ]).start();
+  }, [motionEnabled, scrimOpacity, slideX, visible]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -155,12 +185,16 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
       : null;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={onClose}>
       <View style={styles.overlay}>
-        <View
+        <Animated.View
           style={[
             styles.drawer,
-            { backgroundColor: palette.canvasBg, borderRightColor: palette.border },
+            {
+              backgroundColor: palette.canvasBg,
+              borderRightColor: palette.border,
+              transform: [{ translateX: slideX }],
+            },
           ]}
         >
           {/* Wordmark Header */}
@@ -301,12 +335,14 @@ export const HistoryDrawer: React.FC<HistoryDrawerProps> = ({
               <Text style={[styles.newChatText, { color: palette.onAccent }]}>新对话</Text>
             </TouchableOpacity>
           </View>
-        </View>
+        </Animated.View>
 
-        <Pressable
-          style={[styles.scrim, { backgroundColor: palette.scrim }]}
-          onPress={onClose}
-        />
+        <Animated.View style={[styles.scrim, { opacity: scrimOpacity }]}>
+          <Pressable
+            style={[StyleSheet.absoluteFill, { backgroundColor: palette.scrim }]}
+            onPress={onClose}
+          />
+        </Animated.View>
       </View>
     </Modal>
   );

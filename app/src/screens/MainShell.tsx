@@ -22,11 +22,19 @@ import { ComposerCard, type StagedAttachment } from '../components/ComposerCard'
 import { HistoryDrawer } from '../components/HistoryDrawer';
 import { MarkdownView } from '../components/MarkdownView';
 import { ModelPickerSheet } from '../components/ModelPickerSheet';
+import { BreathingGlow, FadeSlideIn, SpringPressable } from '../components/MotionPrimitives';
 import { OpenClaudeLogo } from '../components/OpenClaudeLogo';
+import { PrivacyLockOverlay } from '../components/PrivacyLockOverlay';
 import { ProjectsTab } from '../components/ProjectsTab';
+import { SensitivePromptModal } from '../components/SensitivePromptModal';
 import { SettingsModal } from '../components/SettingsModal';
 import { ThinkingToolPill } from '../components/ThinkingToolPill';
 import { TopBar } from '../components/TopBar';
+import {
+  redactSensitiveText,
+  scanSensitiveText,
+  type SensitiveMatch,
+} from '../security/privacy';
 import { useApp } from '../store/AppContext';
 
 const SERIF_FONT = Platform.select({
@@ -77,6 +85,10 @@ export const MainShell: React.FC = () => {
     compactActiveSession,
     togglePinSession,
     loadEarlierMessages,
+    isPrivacyLocked,
+    incognitoMode,
+    lockPrivacyNow,
+    unlockPrivacyNow,
   } = useApp();
 
   const [modelPickerOpen, setModelPickerOpen] = useState(false);
@@ -85,6 +97,10 @@ export const MainShell: React.FC = () => {
   const [draftExternal, setDraftExternal] = useState<string>('');
   const [copiedTurnId, setCopiedTurnId] = useState<string | null>(null);
   const [feedbackMap, setFeedbackMap] = useState<Record<string, 'up' | 'down'>>({});
+  const [pendingSensitive, setPendingSensitive] = useState<{
+    text: string;
+    matches: SensitiveMatch[];
+  } | null>(null);
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const scrollRef = useRef<any>(null);
@@ -102,11 +118,22 @@ export const MainShell: React.FC = () => {
     return currentModelValue;
   }, [availableModels, currentModelValue]);
 
-  const handleSend = async (text: string) => {
+  const dispatchPrompt = async (text: string) => {
     const toSend = stagedAttachments.map(({ name, kind, uri }) => ({ name, kind, uri }));
     setStagedAttachments([]);
     await sendPrompt(text, toSend);
     setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 120);
+  };
+
+  const handleSend = async (text: string) => {
+    if (prefs.privacyPiiGuard) {
+      const matches = scanSensitiveText(text);
+      if (matches.length > 0) {
+        setPendingSensitive({ text, matches });
+        return;
+      }
+    }
+    await dispatchPrompt(text);
   };
 
   const handlePickCamera = async () => {
@@ -169,25 +196,30 @@ export const MainShell: React.FC = () => {
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
           >
-            <View style={styles.heroBlock}>
-              <OpenClaudeLogo size={54} color={palette.accent} />
+            <FadeSlideIn enabled={prefs.motionEnabled} distance={12} style={styles.heroBlock}>
+              <BreathingGlow color={palette.accent} enabled={prefs.motionEnabled} size={86}>
+                <OpenClaudeLogo size={54} color={palette.accent} />
+              </BreathingGlow>
               <Text style={[styles.heroGreeting, { color: palette.textPrimary }]}>
                 {getGreeting()}
               </Text>
               <Text style={[styles.heroSub, { color: palette.textMuted }]}>
-                {isDemoMode
-                  ? '青蓝极简体验 · 支持无缝直连 cc-desk-tunnel'
+                {incognitoMode
+                  ? '无痕隐私模式 · 本机不留存本地缓存'
+                  : isDemoMode
+                  ? '暖纸与青蓝自由切换 · 支持无缝直连 cc-desk-tunnel'
                   : '已直连你的云端 Claude Code 工作站'}
               </Text>
-            </View>
+            </FadeSlideIn>
 
             {/* Quick Suggestion Chips */}
             <View style={styles.quickGrid}>
               {prefs.quickPrompts.slice(0, 4).map((prompt, idx) => (
-                <TouchableOpacity
+                <SpringPressable
                   key={`${idx}-${prompt.slice(0, 8)}`}
-                  activeOpacity={0.75}
+                  enabled={prefs.motionEnabled}
                   onPress={() => setDraftExternal(prompt)}
+                  containerStyle={styles.quickCardCell}
                   style={[
                     styles.quickCard,
                     { backgroundColor: palette.surfaceSubtle, borderColor: palette.border },
@@ -199,7 +231,7 @@ export const MainShell: React.FC = () => {
                   >
                     {prompt}
                   </Text>
-                </TouchableOpacity>
+                </SpringPressable>
               ))}
             </View>
           </ScrollView>
@@ -267,7 +299,12 @@ export const MainShell: React.FC = () => {
               const isLast = idx === activeTranscript.turns.length - 1;
               if (turn.role === 'user') {
                 return (
-                  <View key={turn.id} style={styles.userRow}>
+                  <FadeSlideIn
+                    key={turn.id}
+                    enabled={prefs.motionEnabled}
+                    distance={8}
+                    style={styles.userRow}
+                  >
                     <View
                       style={[
                         styles.userBubble,
@@ -288,14 +325,19 @@ export const MainShell: React.FC = () => {
                         {turn.text}
                       </Text>
                     </View>
-                  </View>
+                  </FadeSlideIn>
                 );
               }
 
               const isTurnRunning = isLast && activeTranscript.running;
 
               return (
-                <View key={turn.id} style={styles.assistantRow}>
+                <FadeSlideIn
+                  key={turn.id}
+                  enabled={prefs.motionEnabled}
+                  distance={8}
+                  style={styles.assistantRow}
+                >
                   <ThinkingToolPill
                     thinking={turn.thinking}
                     tools={turn.tools}
@@ -389,7 +431,7 @@ export const MainShell: React.FC = () => {
                       ) : null}
                     </View>
                   ) : null}
-                </View>
+                </FadeSlideIn>
               );
             })
           )}
@@ -437,6 +479,7 @@ export const MainShell: React.FC = () => {
               viewMode: prefs.viewMode === 'engineering' ? 'everyday' : 'engineering',
             })
           }
+          onLockPrivacy={lockPrivacyNow}
         />
 
         {/* Material 3 Expressive rounded inner sheet canvas */}
@@ -489,6 +532,7 @@ export const MainShell: React.FC = () => {
         connectionPhase={connectionPhase}
         account={account}
         quota={quota}
+        motionEnabled={prefs.motionEnabled}
       />
 
       <ModelPickerSheet
@@ -525,7 +569,37 @@ export const MainShell: React.FC = () => {
         onReply={replyApproval}
       />
 
+      <SensitivePromptModal
+        visible={Boolean(pendingSensitive)}
+        matches={pendingSensitive?.matches ?? []}
+        palette={palette}
+        onSendRedacted={() => {
+          if (!pendingSensitive) return;
+          const redacted = redactSensitiveText(pendingSensitive.text);
+          setPendingSensitive(null);
+          void dispatchPrompt(redacted);
+        }}
+        onSendOriginal={() => {
+          if (!pendingSensitive) return;
+          const orig = pendingSensitive.text;
+          setPendingSensitive(null);
+          void dispatchPrompt(orig);
+        }}
+        onCancel={() => {
+          if (pendingSensitive) setDraftExternal(pendingSensitive.text);
+          setPendingSensitive(null);
+        }}
+      />
+
       <SettingsModal />
+
+      <PrivacyLockOverlay
+        visible={isPrivacyLocked}
+        pinHash={prefs.privacyPinHash}
+        palette={palette}
+        motionEnabled={prefs.motionEnabled}
+        onUnlock={unlockPrivacyNow}
+      />
     </SafeAreaView>
   );
 };
@@ -578,8 +652,11 @@ const styles = StyleSheet.create({
     gap: 10,
     justifyContent: 'center',
   },
-  quickCard: {
+  quickCardCell: {
     width: '47.5%',
+  },
+  quickCard: {
+    width: '100%',
     borderRadius: 16,
     borderWidth: 1,
     paddingHorizontal: 13,

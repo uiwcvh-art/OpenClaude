@@ -3,17 +3,29 @@
 > A clean, Cyan-inverted (`青蓝反色`) open-source mobile companion app for **[cc-desk-tunnel](https://github.com/d0ngw/cc-desk-tunnel)** — bringing an editorial, native Claude mobile experience with power-user customization to your self-hosted Claude Code server.
 
 <p align="center">
-  <img src="./docs/screenshots/mobile-dark-chat.png" alt="OpenClaude Mobile Dark Mode Chat" width="320" />
+  <img src="./docs/screenshots/mobile-warm-chat.png" alt="OpenClaude Warm Paper + Amber Theme" width="280" />
+  &nbsp;&nbsp;
+  <img src="./docs/screenshots/mobile-dark-chat.png" alt="OpenClaude Abyssal Dark + Cyan Theme" width="280" />
+</p>
+
+<p align="center">
+  <a href="https://github.com/uiwcvh-art/OpenClaude/releases/latest"><b>Download Android APK (GitHub Releases)</b></a>
 </p>
 
 ## Why OpenClaude?
 
 `cc-desk-tunnel` is a great self-hosted relay for Claude Code, and **OpenClaude** builds a dedicated, mobile-first native UI directly on top of its **Protocol v36** (`/api/login` + `WSS /api/ws`) with **zero server modification required**:
 
-- **Familiar Editorial Mobile UX (Cyan-Inverted)**:
-  - Floating Material 3 Expressive layered canvas (`Glacial Light` & `Abyssal Dark`) with 5 customizable Cyan/Blue accent presets (`Cyan`, `Glacial`, `Teal`, `Cobalt`, `Indigo`).
-  - Staggered top-left menu circle, grouped top-right action pill, editorial serif Markdown typography with syntax-styled code blocks & one-tap copy, and a 4-tab bottom navigation bar (`Chats`, `Projects`, `Code`, `Artifacts`).
+- **Familiar Editorial Mobile UX (Warm Paper & Cyan-Inverted)**:
+  - Floating Material 3 Expressive layered canvas with **Warm Paper** (`暖纸柔光`) and **Glacial Cool** (`冰蓝清爽`) surface tones, Light/Dark modes, and 8 accent presets (5 Cool Cyan/Blue + 3 Warm Amber/Clay/Rose).
+  - Silky micro-interactions: spring-press feedback, smooth slide-in history drawer, message fade-glide entrance, and ambient starburst breathing glow (toggleable in Settings).
+  - Staggered top-left menu circle, grouped top-right action pill (with 1-tap Privacy Lock), editorial serif Markdown typography with syntax-styled code blocks & one-tap copy, and a 4-tab bottom navigation bar (`Chats`, `Projects`, `Code`, `Artifacts`).
   - Bottom-sheet **Model Selector** (Models + 5-step Effort `low → max` + 4 Permission Modes) and **Add-to-Chat** sheet (`Camera`, `Photos`, `Files`, `Engineering Mode`, `/compact`, Quick Prompts).
+- **Privacy-First Protection**:
+  - **Auto Privacy Curtain**: automatically hides conversation content when switching apps or browser tabs.
+  - **Local 4-Digit PIN Lock**: optional on-device PIN lock (hashed locally, never uploaded) + 1-tap lock button in the top bar.
+  - **Pre-Send PII & Secret Guard**: scans outgoing prompts 100% locally for API keys, private keys, JWTs, phone numbers, and ID numbers, offering one-tap redaction (`[REDACTED_*]`) before sending.
+  - **Incognito Mode & Panic Wipe**: toggle ephemeral mode or wipe all local tokens, cookies, and preferences in one tap.
 - **Zero-Invasive `cc-desk-tunnel` v0.3.30+ Integration**:
   - Speaks native **Protocol v36** (`web.auth`, chunked `session.history.part` reassembly, streaming `text.delta` / `thinking.delta`, `tool.requested` / `tool.result`, `web.activity` 60s keepalive, foreground auto-resubscribe).
   - Single-handed **Approval & `AskUserQuestion` Bottom Sheet** — approve/deny commands or answer interactive multi-choice prompts comfortably with one thumb.

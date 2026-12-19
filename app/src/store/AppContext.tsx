@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { AppState, useColorScheme } from 'react-native';
+import { AppState, Platform, useColorScheme } from 'react-native';
 import { CcdtClient, makeUuid, normalizeBaseUrl, type ConnectionPhase } from '../protocol/client';
 import { applyPayloadToTranscript, createEmptyTranscript, reduceEvents } from '../protocol/reducer';
 import type {
@@ -15,7 +15,13 @@ import type {
   Session,
   SessionTranscriptState,
 } from '../protocol/types';
-import { buildPalette, type AccentPresetKey, type ThemeMode, type ThemePalette } from '../theme/tokens';
+import {
+  buildPalette,
+  type AccentPresetKey,
+  type SurfaceTone,
+  type ThemeMode,
+  type ThemePalette,
+} from '../theme/tokens';
 import {
   DEFAULT_MODELS,
   DEMO_ACCOUNT,
@@ -25,7 +31,7 @@ import {
   DEMO_SESSIONS,
   DEMO_TRANSCRIPTS,
 } from './demoData';
-import { storageGet, storageSet } from './storage';
+import { storageDelete, storageGet, storageSet } from './storage';
 
 export type MainTab = 'chats' | 'projects' | 'code' | 'artifacts';
 export type ViewMode = 'everyday' | 'engineering';
@@ -39,7 +45,12 @@ export interface ServerProfile {
 
 export interface UserPreferences {
   themeMode: ThemeMode;
+  surfaceTone: SurfaceTone;
   accentPreset: AccentPresetKey;
+  motionEnabled: boolean;
+  privacyAutoShield: boolean;
+  privacyPiiGuard: boolean;
+  privacyPinHash: string | null;
   useSerifFont: boolean;
   fontScale: number;
   viewMode: ViewMode;
@@ -54,7 +65,12 @@ export interface UserPreferences {
 
 const DEFAULT_PREFS: UserPreferences = {
   themeMode: 'light',
+  surfaceTone: 'warm',
   accentPreset: 'cyan',
+  motionEnabled: true,
+  privacyAutoShield: true,
+  privacyPiiGuard: true,
+  privacyPinHash: null,
   useSerifFont: true,
   fontScale: 1.0,
   viewMode: 'everyday',
@@ -119,6 +135,14 @@ export interface AppContextValue {
   activeQueue: MessageQueue | null;
   availableModels: ModelInfo[];
 
+  // Privacy & Security
+  isPrivacyLocked: boolean;
+  incognitoMode: boolean;
+  setIncognitoMode: (v: boolean) => void;
+  lockPrivacyNow: () => void;
+  unlockPrivacyNow: () => void;
+  wipeLocalData: () => Promise<void>;
+
   // Actions
   selectSession: (sessionId: string) => void;
   startNewChat: () => void;
@@ -152,6 +176,8 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [activeTab, setActiveTab] = useState<MainTab>('chats');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  const [isPrivacyLocked, setIsPrivacyLocked] = useState(false);
+  const [incognitoMode, setIncognitoMode] = useState(false);
 
   const [connectionPhase, setConnectionPhase] = useState<ConnectionPhase>('disconnected');
   const [connectionDetail, setConnectionDetail] = useState<string | undefined>(undefined);
@@ -177,7 +203,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     return prefs.themeMode === 'dark';
   }, [prefs.themeMode, systemScheme]);
 
-  const palette = useMemo(() => buildPalette(isDark, prefs.accentPreset), [isDark, prefs.accentPreset]);
+  const palette = useMemo(
+    () => buildPalette(isDark, prefs.accentPreset, prefs.surfaceTone),
+    [isDark, prefs.accentPreset, prefs.surfaceTone],
+  );
 
   const handleServerMessage = useCallback((msg: ServerMessage) => {
     switch (msg.type) {
@@ -385,9 +414,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     })();
   }, []);
 
-  // Re-subscribe when returning to foreground on mobile
+  // Re-subscribe when returning to foreground on mobile & trigger auto privacy shield
   useEffect(() => {
     const sub = AppState.addEventListener('change', (nextState) => {
+      if ((nextState === 'background' || nextState === 'inactive') && prefs.privacyAutoShield) {
+        setIsPrivacyLocked(true);
+      }
       if (nextState === 'active' && !isDemoMode && activeSessionIdRef.current) {
         const sid = activeSessionIdRef.current;
         const seq = transcripts[sid]?.lastSequence ?? 0;
@@ -395,7 +427,45 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       }
     });
     return () => sub.remove();
-  }, [isDemoMode, transcripts]);
+  }, [isDemoMode, prefs.privacyAutoShield, transcripts]);
+
+  // Web tab visibility auto privacy shield
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onVis = () => {
+      if (document.hidden && prefs.privacyAutoShield) {
+        setIsPrivacyLocked(true);
+      }
+    };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [prefs.privacyAutoShield]);
+
+  const lockPrivacyNow = useCallback(() => setIsPrivacyLocked(true), []);
+  const unlockPrivacyNow = useCallback(() => setIsPrivacyLocked(false), []);
+
+  const wipeLocalData = useCallback(async () => {
+    clientRef.current?.disconnect();
+    await Promise.all([
+      storageDelete(PREFS_KEY),
+      storageDelete(PROFILES_KEY),
+      storageDelete(COOKIE_KEY),
+    ]);
+    setPrefs(DEFAULT_PREFS);
+    setServerProfiles([]);
+    setActiveServerId(null);
+    setIsDemoMode(true);
+    setSessions(DEMO_SESSIONS);
+    setProjects(DEMO_PROJECTS);
+    setDevices(DEMO_DEVICES);
+    setAccount(DEMO_ACCOUNT);
+    setQuota(DEMO_QUOTA);
+    setTranscripts(DEMO_TRANSCRIPTS);
+    setActiveSessionId(null);
+    setIncognitoMode(false);
+    setIsPrivacyLocked(false);
+    setServiceVersion(undefined);
+  }, []);
 
   const updatePrefs = useCallback((patch: Partial<UserPreferences>) => {
     setPrefs((prev) => {
@@ -845,6 +915,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     togglePinSession,
     loadEarlierMessages,
     exportActiveChatMarkdown,
+    isPrivacyLocked,
+    incognitoMode,
+    setIncognitoMode,
+    lockPrivacyNow,
+    unlockPrivacyNow,
+    wipeLocalData,
   };
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

@@ -13,8 +13,14 @@ import {
 } from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { Ionicons } from '@expo/vector-icons';
+import { hashPin } from '../security/privacy';
 import { useApp } from '../store/AppContext';
-import { ACCENT_PRESETS, type AccentPresetKey, type ThemeMode } from '../theme/tokens';
+import {
+  ACCENT_PRESETS,
+  type AccentPresetKey,
+  type SurfaceTone,
+  type ThemeMode,
+} from '../theme/tokens';
 
 export const SettingsModal: React.FC = () => {
   const {
@@ -34,6 +40,10 @@ export const SettingsModal: React.FC = () => {
     account,
     quota,
     exportActiveChatMarkdown,
+    incognitoMode,
+    setIncognitoMode,
+    lockPrivacyNow,
+    wipeLocalData,
   } = useApp();
 
   const [serverName, setServerName] = useState('');
@@ -43,6 +53,9 @@ export const SettingsModal: React.FC = () => {
   const [connecting, setConnecting] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [exportedHint, setExportedHint] = useState(false);
+  const [pinDraft, setPinDraft] = useState('');
+  const [pinNotice, setPinNotice] = useState<string | null>(null);
+  const [wipeConfirm, setWipeConfirm] = useState(false);
 
   const handleConnect = async () => {
     if (!serverUrl.trim() || !serverToken.trim()) {
@@ -278,8 +291,10 @@ export const SettingsModal: React.FC = () => {
             )}
           </View>
 
-          {/* 2. Appearance & Cyan Inversion Customization */}
-          <Text style={[styles.sectionTitle, { color: palette.accent }]}>外观与青蓝主题</Text>
+          {/* 2. Appearance, Warmth & Motion Customization */}
+          <Text style={[styles.sectionTitle, { color: palette.accent }]}>
+            外观、暖色氛围与动效
+          </Text>
           <View
             style={[
               styles.card,
@@ -290,7 +305,7 @@ export const SettingsModal: React.FC = () => {
             <View style={styles.segmentRow}>
               {(['light', 'dark', 'system'] as ThemeMode[]).map((mode) => {
                 const active = prefs.themeMode === mode;
-                const label = mode === 'light' ? '浅色冰白' : mode === 'dark' ? '深色深海' : '跟随系统';
+                const label = mode === 'light' ? '浅色' : mode === 'dark' ? '深色' : '跟随系统';
                 return (
                   <TouchableOpacity
                     key={mode}
@@ -317,7 +332,39 @@ export const SettingsModal: React.FC = () => {
             </View>
 
             <Text style={[styles.subLabel, { color: palette.textSecondary, marginTop: 14 }]}>
-              主色调预设（青蓝系自由切换）
+              背景氛围（暖纸柔光 / 冰蓝清爽）
+            </Text>
+            <View style={styles.segmentRow}>
+              {(['warm', 'cool'] as SurfaceTone[]).map((tone) => {
+                const active = prefs.surfaceTone === tone;
+                const label = tone === 'warm' ? '暖纸柔光 (Warm)' : '冰蓝清爽 (Cool)';
+                return (
+                  <TouchableOpacity
+                    key={tone}
+                    onPress={() => updatePrefs({ surfaceTone: tone })}
+                    style={[
+                      styles.segmentBtn,
+                      {
+                        backgroundColor: active ? palette.accent : palette.surfaceSubtle,
+                        borderColor: active ? palette.accent : palette.border,
+                      },
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.segmentText,
+                        { color: active ? palette.onAccent : palette.textPrimary },
+                      ]}
+                    >
+                      {label}
+                    </Text>
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            <Text style={[styles.subLabel, { color: palette.textSecondary, marginTop: 14 }]}>
+              暖色系与青蓝系主色预设
             </Text>
             <View style={styles.swatchRow}>
               {(Object.keys(ACCENT_PRESETS) as AccentPresetKey[]).map((key) => {
@@ -342,6 +389,23 @@ export const SettingsModal: React.FC = () => {
                   </TouchableOpacity>
                 );
               })}
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                  流畅微动效（弹性与平滑过渡）
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.textMuted }]}>
+                  抽屉滑入、消息淡入上浮、按钮弹性反馈与呼吸光晕
+                </Text>
+              </View>
+              <Switch
+                value={prefs.motionEnabled}
+                onValueChange={(v) => updatePrefs({ motionEnabled: v })}
+                trackColor={{ false: palette.border, true: palette.accent }}
+                thumbColor="#FFFFFF"
+              />
             </View>
 
             <View style={styles.switchRow}>
@@ -401,7 +465,163 @@ export const SettingsModal: React.FC = () => {
             </View>
           </View>
 
-          {/* 3. Power-user Custom Prompt Prefix */}
+          {/* 3. Privacy & Security Protection */}
+          <Text style={[styles.sectionTitle, { color: palette.accent }]}>
+            隐私与安全保护
+          </Text>
+          <View
+            style={[
+              styles.card,
+              { backgroundColor: palette.surface, borderColor: palette.border },
+            ]}
+          >
+            <View style={[styles.switchRow, { marginTop: 0 }]}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                  离开自动隐私遮罩
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.textMuted }]}>
+                  切后台或切换标签页时立即隐藏对话内容，防窥防截屏
+                </Text>
+              </View>
+              <Switch
+                value={prefs.privacyAutoShield}
+                onValueChange={(v) => updatePrefs({ privacyAutoShield: v })}
+                trackColor={{ false: palette.border, true: palette.accent }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                  发送前敏感信息脱敏守卫
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.textMuted }]}>
+                  本机自动检测 API Key / 私钥 / 手机号 / 身份证，提醒打码
+                </Text>
+              </View>
+              <Switch
+                value={prefs.privacyPiiGuard}
+                onValueChange={(v) => updatePrefs({ privacyPiiGuard: v })}
+                trackColor={{ false: palette.border, true: palette.accent }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            <View style={styles.switchRow}>
+              <View style={{ flex: 1 }}>
+                <Text style={[styles.rowTitle, { color: palette.textPrimary }]}>
+                  无痕对话模式
+                </Text>
+                <Text style={[styles.rowSub, { color: palette.textMuted }]}>
+                  对话界面显示隐私标识，不保存本地草稿缓存
+                </Text>
+              </View>
+              <Switch
+                value={incognitoMode}
+                onValueChange={setIncognitoMode}
+                trackColor={{ false: palette.border, true: palette.accent }}
+                thumbColor="#FFFFFF"
+              />
+            </View>
+
+            <Text style={[styles.subLabel, { color: palette.textSecondary, marginTop: 14 }]}>
+              本机 4 位隐私锁 PIN（{prefs.privacyPinHash ? '已启用' : '未设置'}）
+            </Text>
+            <View style={styles.segmentRow}>
+              <TextInput
+                value={pinDraft}
+                onChangeText={(v) => setPinDraft(v.replace(/\D/g, '').slice(0, 4))}
+                placeholder="输入 4 位数字 PIN"
+                placeholderTextColor={palette.textMuted}
+                keyboardType="number-pad"
+                secureTextEntry
+                maxLength={4}
+                style={[
+                  styles.input,
+                  {
+                    flex: 1,
+                    marginBottom: 0,
+                    color: palette.textPrimary,
+                    backgroundColor: palette.surfaceSubtle,
+                    borderColor: palette.border,
+                  },
+                ]}
+              />
+              <TouchableOpacity
+                onPress={() => {
+                  if (pinDraft.length === 4) {
+                    updatePrefs({ privacyPinHash: hashPin(pinDraft) });
+                    setPinDraft('');
+                    setPinNotice('已设置 4 位本机隐私锁');
+                  } else {
+                    setPinNotice('请输入 4 位数字');
+                  }
+                }}
+                style={[styles.pinActionBtn, { backgroundColor: palette.accent }]}
+              >
+                <Text style={[styles.pinActionText, { color: palette.onAccent }]}>保存</Text>
+              </TouchableOpacity>
+              {prefs.privacyPinHash ? (
+                <TouchableOpacity
+                  onPress={() => {
+                    updatePrefs({ privacyPinHash: null });
+                    setPinNotice('已关闭 PIN 锁');
+                  }}
+                  style={[styles.pinActionBtn, { backgroundColor: palette.surfaceSubtle }]}
+                >
+                  <Text style={[styles.pinActionText, { color: palette.textPrimary }]}>清除</Text>
+                </TouchableOpacity>
+              ) : null}
+            </View>
+            {pinNotice ? (
+              <Text style={[styles.detailText, { color: palette.accent, marginTop: 6, marginBottom: 0 }]}>
+                {pinNotice}
+              </Text>
+            ) : null}
+
+            <View style={[styles.segmentRow, { marginTop: 12 }]}>
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={() => {
+                  setSettingsOpen(false);
+                  lockPrivacyNow();
+                }}
+                style={[
+                  styles.exportBtn,
+                  { flex: 1, marginTop: 0, backgroundColor: palette.surfaceSubtle, borderColor: palette.border },
+                ]}
+              >
+                <Ionicons name="lock-closed-outline" size={16} color={palette.accent} />
+                <Text style={[styles.exportText, { color: palette.textPrimary }]}>立即锁屏</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.78}
+                onPress={() => {
+                  if (!wipeConfirm) {
+                    setWipeConfirm(true);
+                    setTimeout(() => setWipeConfirm(false), 3500);
+                    return;
+                  }
+                  setWipeConfirm(false);
+                  void wipeLocalData();
+                }}
+                style={[
+                  styles.exportBtn,
+                  { flex: 1, marginTop: 0, backgroundColor: palette.dangerSoft, borderColor: palette.danger },
+                ]}
+              >
+                <Ionicons name="trash-outline" size={16} color={palette.danger} />
+                <Text style={[styles.exportText, { color: palette.danger }]}>
+                  {wipeConfirm ? '再点一次确认清空' : '一键清除本机痕迹'}
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* 4. Power-user Custom Prompt Prefix */}
           <Text style={[styles.sectionTitle, { color: palette.accent }]}>
             自由增强（比官方更自由）
           </Text>
@@ -685,6 +905,16 @@ const styles = StyleSheet.create({
   exportText: {
     fontSize: 13.5,
     fontWeight: '600',
+  },
+  pinActionBtn: {
+    paddingHorizontal: 14,
+    borderRadius: 12,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pinActionText: {
+    fontSize: 13,
+    fontWeight: '700',
   },
   quotaRow: {
     marginTop: 12,

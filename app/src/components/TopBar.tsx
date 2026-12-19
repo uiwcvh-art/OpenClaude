@@ -10,6 +10,7 @@ interface Props {
   onNewChat: () => void;
   onOpenSettings: () => void;
   onToggleViewMode: () => void;
+  onLockPrivacy: () => void;
 }
 
 export const TopBar: React.FC<Props> = ({
@@ -19,8 +20,9 @@ export const TopBar: React.FC<Props> = ({
   onNewChat,
   onOpenSettings,
   onToggleViewMode,
+  onLockPrivacy,
 }) => {
-  const { palette, prefs, isDemoMode, connectionPhase } = useApp();
+  const { palette, prefs, isDemoMode, connectionPhase, incognitoMode } = useApp();
 
   const statusColor = isDemoMode
     ? palette.textMuted
@@ -93,6 +95,21 @@ export const TopBar: React.FC<Props> = ({
           },
         ]}
       >
+        <TouchableOpacity
+          accessibilityLabel="隐私锁屏"
+          onPress={onLockPrivacy}
+          activeOpacity={0.7}
+          style={styles.pillIconBtn}
+        >
+          <Ionicons
+            name={incognitoMode ? 'eye-off-outline' : 'lock-closed-outline'}
+            size={18}
+            color={incognitoMode ? palette.accent : palette.textPrimary}
+          />
+        </TouchableOpacity>
+
+        <View style={[styles.pillDivider, { backgroundColor: palette.border }]} />
+
         <TouchableOpacity
           accessibilityLabel={isHome ? '切换日常/工程模式' : '新建对话'}
           onPress={isHome ? onToggleViewMode : onNewChat}
