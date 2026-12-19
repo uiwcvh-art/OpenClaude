@@ -1,0 +1,30 @@
+{
+  "expo": {
+    "name": "OpenClaude",
+    "slug": "openclaude",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#EDF3F6"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.openclaude.app"
+    },
+    "android": {
+      "package": "com.openclaude.app",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundColor": "#0891B2"
+      }
+    },
+    "web": {
+      "favicon": "./assets/favicon.png",
+      "bundler": "metro"
+    }
+  }
+}
